@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Matematik Ustası - Toplama Oyunu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js (Ses Efektleri İçin) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Fredoka (Oyunlar için eğlenceli ve okunaklı font) -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Genel Oyun Stilleri ve Animasyonlar */
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4c1d95 100%);
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        /* 3D Buton Efektleri */
+        .game-btn {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+        }
+        .game-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        .option-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 6px 0 #cbd5e1;
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 #cbd5e1;
+        }
+        .option-btn:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #cbd5e1;
+        }
+
+        /* Doğru ve Yanlış Cevap Animasyonları */
+        @keyframes pulseGreen {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .correct-anim {
+            background-color: #22c55e !important;
+            color: white !important;
+            box-shadow: 0 6px 0 #15803d !important;
+            animation: pulseGreen 0.4s ease;
+        }
+
+        @keyframes shakeRed {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            50% { transform: translateX(8px); }
+            75% { transform: translateX(-8px); }
+        }
+        .wrong-anim {
+            background-color: #ef4444 !important;
+            color: white !important;
+            box-shadow: 0 6px 0 #b91c1c !important;
+            animation: shakeRed 0.4s ease;
+        }
+
+        /* Yüzen Puan Bildirimi */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-40px) scale(1.2); }
+        }
+        .floating-score {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards;
+        }
+
+        /* Arka Plan Dekoratif Şekiller */
+        .bg-shape {
+            position: fixed;
+            opacity: 0.08;
+            pointer-events: none;
+            z-index: 0;
+            font-weight: bold;
+            color: white;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 text-slate-800 relative">
+
+    <!-- Arka Plan Dekoratif Matematik Sembolleri -->
+    <div class="bg-shape text-8xl top-10 left-10 rotate-12">+</div>
+    <div class="bg-shape text-9xl bottom-10 right-10 -rotate-12">=</div>
+    <div class="bg-shape text-7xl top-1/3 right-12 rotate-45">+</div>
+    <div class="bg-shape text-8xl bottom-1/4 left-12 -rotate-45">123</div>
+
+    <!-- Ana Oyun Konteyneri -->
+    <div class="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl p-6 sm:p-8 z-10 border-4 border-indigo-400/30 relative">
+        
+        <!-- Üst Bilgi Barı (Ses Kontrolü ve Başlık) -->
+        <div class="flex justify-between items-center mb-6">
+            <div class="flex items-center gap-2">
+                <span class="bg-indigo-600 text-white p-2 rounded-xl shadow-md">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                </span>
+                <h1 class="text-xl sm:text-2xl font-bold text-indigo-950 tracking-tight">Toplama Ustası</h1>
+            </div>
+            
+            <!-- Ses Aç/Kapat Butonu -->
+            <button id="soundToggleBtn" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="Sesi Aç/Kapat">
+                <svg id="soundOnIcon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <svg id="soundOffIcon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 hidden text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- 1. EKRAN: BAŞLANGIÇ VE ZORLUK SEÇİMİ -->
+        <div id="startScreen" class="space-y-6 text-center">
+            <div class="bg-indigo-50 p-5 rounded-2xl border-2 border-indigo-100">
+                <p class="text-indigo-900 font-semibold text-lg mb-1">Zekanı Test Et!</p>
+                <p class="text-slate-600 text-sm">60 saniye içinde en yüksek puanı toplamaya çalış. Ardışık doğru cevaplar ekstra kombo puanı kazandırır!</p>
+            </div>
+
+            <div class="space-y-3">
+                <label class="block text-sm font-bold text-slate-500 uppercase tracking-wider">Zorluk Seviyesi Seç</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button onclick="selectDifficulty('easy')" id="diff-easy" class="diff-btn p-3 rounded-xl font-bold border-2 border-emerald-500 bg-emerald-500 text-white transition">
+                        Kolay<br><span class="text-xs font-normal opacity-90">1 - 10</span>
+                    </button>
+                    <button onclick="selectDifficulty('medium')" id="diff-medium" class="diff-btn p-3 rounded-xl font-bold border-2 border-slate-200 bg-white text-slate-600 hover:border-amber-400 transition">
+                        Orta<br><span class="text-xs font-normal opacity-75">10 - 50</span>
+                    </button>
+                    <button onclick="selectDifficulty('hard')" id="diff-hard" class="diff-btn p-3 rounded-xl font-bold border-2 border-slate-200 bg-white text-slate-600 hover:border-rose-400 transition">
+                        Zor<br><span class="text-xs font-normal opacity-75">25 - 100</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="pt-2">
+                <button onclick="startGame()" class="game-btn w-full py-4 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-xl rounded-2xl tracking-wide">
+                    OYUNA BAŞLA 🚀
+                </button>
+            </div>
+
+            <div class="text-xs text-slate-400 font-medium">
+                En Yüksek Skor: <span id="highScoreDisplay" class="text-indigo-600 font-bold">0</span>
+            </div>
+        </div>
+
+        <!-- 2. EKRAN: AKTİF OYUN ALANI -->
+        <div id="gameScreen" class="hidden space-y-6">
+            <!-- Skor, Kombo ve Süre Göstergesi -->
+            <div class="grid grid-cols-3 gap-2 bg-slate-100 p-3 rounded-2xl text-center">
+                <div>
+                    <div class="text-xs text-slate-500 font-bold uppercase">Süre</div>
+                    <div id="timerDisplay" class="text-2xl font-bold text-indigo-600">60</div>
+                </div>
+                <div class="border-x border-slate-200">
+                    <div class="text-xs text-slate-500 font-bold uppercase">Skor</div>
+                    <div id="scoreDisplay" class="text-2xl font-bold text-slate-800">0</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-500 font-bold uppercase">Kombo</div>
+                    <div id="comboDisplay" class="text-2xl font-bold text-amber-500">x1</div>
+                </div>
+            </div>
+
+            <!-- Soru Kartı -->
+            <div id="questionContainer" class="relative bg-gradient-to-b from-indigo-50 to-white border-2 border-indigo-100 rounded-3xl p-8 text-center shadow-inner">
+                <div class="text-sm font-semibold text-indigo-400 mb-2">İşlemin Sonucu Kaçtır?</div>
+                <div class="flex items-center justify-center gap-4 text-5xl sm:text-6xl font-bold text-indigo-950 tracking-wider">
+                    <span id="num1">12</span>
+                    <span class="text-indigo-500">+</span>
+                    <span id="num2">8</span>
+                </div>
+            </div>
+
+            <!-- Şıklar (4 Seçenek) -->
+            <div id="optionsGrid" class="grid grid-cols-2 gap-3 sm:gap-4">
+                <!-- Butonlar JS ile dinamik olarak doldurulacak -->
+            </div>
+
+            <!-- Oyundan Çıkış Butonu -->
+            <div class="text-center pt-2">
+                <button onclick="endGame(true)" class="text-xs font-semibold text-slate-400 hover:text-rose-500 transition">
+                    Oyunu Bitir
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. EKRAN: OYUN SONU ÖZETİ -->
+        <div id="gameOverScreen" class="hidden space-y-6 text-center">
+            <div class="space-y-2">
+                <div class="text-5xl">🏆</div>
+                <h2 class="text-3xl font-bold text-indigo-950">Süre Doldu!</h2>
+                <p id="newRecordBadge" class="hidden inline-block bg-amber-100 text-amber-700 text-xs font-bold px-3 py-1 rounded-full">
+                    🎉 YENİ REKOR!
+                </p>
+            </div>
+
+            <div class="bg-slate-50 rounded-2xl p-5 border-2 border-slate-100 space-y-3">
+                <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                    <span class="text-slate-500 font-medium">Toplam Skor:</span>
+                    <span id="finalScore" class="text-2xl font-bold text-indigo-600">0</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                    <span class="text-slate-500 font-medium">Doğru Cevap:</span>
+                    <span id="finalCorrect" class="text-lg font-bold text-emerald-600">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-500 font-medium">Yanlış Cevap:</span>
+                    <span id="finalWrong" class="text-lg font-bold text-rose-500">0</span>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <button onclick="startGame()" class="game-btn w-full py-4 bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-lg rounded-2xl">
+                    TEKRAR OYNA 🔄
+                </button>
+                <button onclick="showStartScreen()" class="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm rounded-xl transition">
+                    Ana Menüye Dön
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Alt Bilgi -->
+    <footer class="mt-6 text-indigo-200/70 text-xs text-center z-10">
+        Klavye kısayolu: Şıkları seçmek için <span class="font-bold text-white">1, 2, 3, 4</span> tuşlarını kullanabilirsiniz.
+    </footer>
+
+    <script>
+        /**
+         * OYUN DURUMU VE DEĞİŞKENLER
+         */
+        let difficulty = 'easy'; // 'easy', 'medium', 'hard'
+        let score = 0;
+        let combo = 1;
+        let timeLeft = 60;
+        let timerInterval = null;
+        let currentAnswer = 0;
+        let correctCount = 0;
+        let wrongCount = 0;
+        let isAnswering = false;
+        let soundEnabled = true;
+        let highScore = localStorage.getItem('toplama_highscore') || 0;
+
+        // DOM Elementleri
+        const startScreen = document.getElementById('startScreen');
+        const gameScreen = document.getElementById('gameScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const highScoreDisplay = document.getElementById('highScoreDisplay');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const comboDisplay = document.getElementById('comboDisplay');
+        const num1El = document.getElementById('num1');
+        const num2El = document.getElementById('num2');
+        const optionsGrid = document.getElementById('optionsGrid');
+        const questionContainer = document.getElementById('questionContainer');
+
+        // Başlangıçta rekoru göster
+        highScoreDisplay.textContent = highScore;
+
+        /**
+         * SES EFEKTLERİ (Tone.js Sentezleyici)
+         */
+        let synth = null;
+        function initAudio() {
+            if (!synth && window.Tone) {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -8;
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                if (type === 'correct') {
+                    // Neşeli yükselen akor
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "16n");
+                } else if (type === 'wrong') {
+                    // Kalın hata sesi
+                    synth.triggerAttackRelease(["C3", "C#3"], "8n");
+                } else if (type === 'click') {
+                    synth.triggerAttackRelease("A4", "32n");
+                } else if (type === 'gameover') {
+                    synth.triggerAttackRelease(["G4", "E4", "C4"], "4n");
+                }
+            } catch (e) {
+                console.warn("Ses çalınamadı:", e);
+            }
+        }
+
+        // Ses Aç/Kapat Butonu İşlevi
+        document.getElementById('soundToggleBtn').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundOnIcon').classList.toggle('hidden', !soundEnabled);
+            document.getElementById('soundOffIcon').classList.toggle('hidden', soundEnabled);
+            if (soundEnabled) playSound('click');
+        });
+
+        /**
+         * ZORLUK SEVİYESİ SEÇİMİ
+         */
+        function selectDifficulty(level) {
+            playSound('click');
+            difficulty = level;
+            
+            // Tüm butonları sıfırla
+            const levels = ['easy', 'medium', 'hard'];
+            const colors = {
+                easy: ['border-emerald-500', 'bg-emerald-500'],
+                medium: ['border-amber-500', 'bg-amber-500'],
+                hard: ['border-rose-500', 'bg-rose-500']
+            };
+
+            levels.forEach(lvl => {
+                const btn = document.getElementById(`diff-${lvl}`);
+                btn.className = "diff-btn p-3 rounded-xl font-bold border-2 transition ";
+                if (lvl === level) {
+                    btn.classList.add(...colors[lvl], 'text-white');
+                } else {
+                    btn.classList.add('border-slate-200', 'bg-white', 'text-slate-600');
+                }
+            });
+        }
+
+        /**
+         * OYUN AKIŞ KONTROLLERİ
+         */
+        function showStartScreen() {
+            playSound('click');
+            gameScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            startScreen.classList.remove('hidden');
+            highScoreDisplay.textContent = highScore;
+        }
+
+        function startGame() {
+            playSound('click');
+            // Değerleri sıfırla
+            score = 0;
+            combo = 1;
+            timeLeft = 60;
+            correctCount = 0;
+            wrongCount = 0;
+            isAnswering = false;
+
+            // Ekranları güncelle
+            updateStatsUI();
+            timerDisplay.classList.remove('text-rose-600', 'animate-pulse');
+            timerDisplay.classList.add('text-indigo-600');
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+
+            // İlk soruyu üret ve zamanlayıcıyı başlat
+            generateQuestion();
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            timeLeft--;
+            timerDisplay.textContent = timeLeft;
+
+            // Son 10 saniye uyarısı
+            if (timeLeft <= 10) {
+                timerDisplay.classList.remove('text-indigo-600');
+                timerDisplay.classList.add('text-rose-600', 'animate-pulse');
+            }
+
+            if (timeLeft <= 0) {
+                endGame();
+            }
+        }
+
+        function endGame(manual = false) {
+            clearInterval(timerInterval);
+            if (!manual) playSound('gameover');
+
+            // Rekor kontrolü
+            const newRecordBadge = document.getElementById('newRecordBadge');
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('toplama_highscore', highScore);
+                newRecordBadge.classList.remove('hidden');
+            } else {
+                newRecordBadge.classList.add('hidden');
+            }
+
+            // Sonuçları ekrana yaz
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalCorrect').textContent = correctCount;
+            document.getElementById('finalWrong').textContent = wrongCount;
+
+            gameScreen.classList.add('hidden');
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        /**
+         * SORU ÜRETME VE ŞIK OLUŞTURMA ALGORİTMASI
+         */
+        function generateQuestion() {
+            isAnswering = false;
+            let min = 1, max = 10;
+
+            if (difficulty === 'medium') {
+                min = 10; max = 50;
+            } else if (difficulty === 'hard') {
+                min = 25; max = 100;
+            }
+
+            const n1 = Math.floor(Math.random() * (max - min + 1)) + min;
+            const n2 = Math.floor(Math.random() * (max - min + 1)) + min;
+            currentAnswer = n1 + n2;
+
+            num1El.textContent = n1;
+            num2El.textContent = n2;
+
+            // 4 Benzersiz şık oluştur (1 doğru + 3 çeldirici)
+            const options = new Set([currentAnswer]);
+            while (options.size < 4) {
+                // Doğru cevaba yakın mantıklı çeldiriciler üret (-5 ile +5 arası veya son basamağı aynı olan)
+                const offset = Math.floor(Math.random() * 11) - 5; 
+                const fakeAnswer = currentAnswer + offset;
+                if (fakeAnswer > 0 && fakeAnswer !== currentAnswer) {
+                    options.add(fakeAnswer);
+                }
+            }
+
+            // Şıkları karıştır
+            const shuffledOptions = Array.from(options).sort(() => Math.random() - 0.5);
+
+            // Butonları oluştur
+            optionsGrid.innerHTML = '';
+            shuffledOptions.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = "option-btn bg-white hover:bg-indigo-50 border-2 border-slate-200 text-slate-800 font-bold text-2xl sm:text-3xl py-4 sm:py-5 rounded-2xl relative";
+                btn.innerHTML = `
+                    <span class="absolute top-1.5 left-2.5 text-xs font-normal text-slate-400">${index + 1}</span>
+                    ${opt}
+                `;
+                btn.onclick = () => checkAnswer(opt, btn);
+                optionsGrid.appendChild(btn);
+            });
+        }
+
+        /**
+         * CEVAP KONTROLÜ VE PUANLAMA
+         */
+        function checkAnswer(selectedValue, btnElement) {
+            if (isAnswering) return;
+            isAnswering = true;
+
+            const allButtons = optionsGrid.querySelectorAll('button');
+            allButtons.forEach(b => b.disabled = true);
+
+            if (selectedValue === currentAnswer) {
+                // DOĞRU CEVAP
+                playSound('correct');
+                btnElement.classList.add('correct-anim');
+                
+                const earnedPoints = 10 * combo;
+                score += earnedPoints;
+                correctCount++;
+                combo = Math.min(combo + 1, 5); // Maksimum 5x kombo
+
+                showFloatingPoints(`+${earnedPoints}`, 'text-emerald-500');
+                updateStatsUI();
+
+                setTimeout(generateQuestion, 450);
+            } else {
+                // YANLIŞ CEVAP
+                playSound('wrong');
+                btnElement.classList.add('wrong-anim');
+                
+                // Doğru şıkkı yeşil yakarak göster
+                allButtons.forEach(b => {
+                    if (parseInt(b.innerText.replace(/^[1-4]\s*/, '')) === currentAnswer) {
+                        b.classList.add('correct-anim');
+                    }
+                });
+
+                wrongCount++;
+                combo = 1; // Kombo sıfırlanır
+                showFloatingPoints('Yanlış!', 'text-rose-500');
+                updateStatsUI();
+
+                setTimeout(generateQuestion, 850);
+            }
+        }
+
+        function updateStatsUI() {
+            scoreDisplay.textContent = score;
+            comboDisplay.textContent = `x${combo}`;
+            
+            // Kombo rengini seviyeye göre değiştir
+            if (combo >= 4) {
+                comboDisplay.className = "text-2xl font-bold text-rose-500 animate-bounce";
+            } else if (combo >= 2) {
+                comboDisplay.className = "text-2xl font-bold text-amber-500";
+            } else {
+                comboDisplay.className = "text-2xl font-bold text-slate-400";
+            }
+        }
+
+        function showFloatingPoints(text, colorClass) {
+            const floatEl = document.createElement('div');
+            floatEl.textContent = text;
+            floatEl.className = `floating-score font-bold text-2xl ${colorClass} top-2 right-4`;
+            questionContainer.appendChild(floatEl);
+            setTimeout(() => floatEl.remove(), 800);
+        }
+
+        /**
+         * KLAVYE DESTEĞİ (1, 2, 3, 4 Tuşları)
+         */
+        document.addEventListener('keydown', (e) => {
+            if (gameScreen.classList.contains('hidden') || isAnswering) return;
+            const key = parseInt(e.key);
+            if (key >= 1 && key <= 4) {
+                const buttons = optionsGrid.querySelectorAll('button');
+                if (buttons[key - 1]) {
+                    buttons[key - 1].click();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
